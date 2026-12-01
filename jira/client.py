@@ -5513,23 +5513,21 @@ class JIRA:
             # self.log.warning("Jira returned 503, this could mean that a full reindex is in progress.")
             return 503  # type: ignore # FIXME: is this a bug?
 
-        if (
-            not r.text.find("To perform the re-index now, please go to the")
-            and not force
-        ):
+        reindex_needed = "To perform the re-index now, please go to the" in r.text
+        if not reindex_needed and not force:
             return True
 
-        if r.text.find("All issues are being re-indexed"):
+        if "All issues are being re-indexed" in r.text:
             self.log.warning("Jira re-indexing is already running.")
             return True  # still reindexing is considered still a success
 
-        if r.text.find("To perform the re-index now, please go to the") or force:
+        if reindex_needed or force:
             r = self._session.post(
                 url,
                 headers=self._options["headers"],
                 params={"indexingStrategy": indexingStrategy, "reindex": "Re-Index"},
             )
-            if r.text.find("All issues are being re-indexed") != -1:
+            if "All issues are being re-indexed" in r.text:
                 return True
 
         self.log.error("Failed to reindex jira, probably a bug.")
