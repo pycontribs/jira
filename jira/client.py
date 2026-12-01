@@ -6277,7 +6277,11 @@ class JIRA:
             params["state"] = state
 
         if extended is not None:
-            DeprecationWarning("The `extended` argument is deprecated")
+            warnings.warn(
+                "The `extended` argument is deprecated",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         return self._fetch_pages(
             Sprint,
@@ -6487,9 +6491,11 @@ class JIRA:
         payload: dict[str, Any] = {}
 
         if project_ids is not None:
-            DeprecationWarning(
+            warnings.warn(
                 "project_ids is deprecated and ignored. "
-                + "Use filter_id and location_id with `location_type='project'`"
+                + "Use filter_id and location_id with `location_type='project'`",
+                DeprecationWarning,
+                stacklevel=2,
             )
 
         if location_id is not None:
@@ -6592,7 +6598,9 @@ class JIRA:
             issue_keys.split(",") if isinstance(issue_keys, str) else list(issue_keys)
         )
         if ignore_epics is not None:
-            DeprecationWarning("`ignore_epics` is Deprecated")
+            warnings.warn(
+                "`ignore_epics` is Deprecated", DeprecationWarning, stacklevel=2
+            )
         url = self._get_url(f"epic/{epic_id}/issue", base=self.AGILE_BASE_URL)
         return self._session.post(url, data=json.dumps(data))
 
