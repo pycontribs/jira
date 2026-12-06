@@ -2302,6 +2302,7 @@ class JIRA:
 
         Each keyword argument (other than the predefined ones) is treated as a field name and the argument's value is treated as the
         intended value for that field -- if the fields argument is used, all other keyword arguments will be ignored.
+        The supplied fields dictionary is not modified.
 
         By default, the client will immediately reload the issue Resource created by this method in order to return a complete Issue object to the caller;
         this behavior can be controlled through the 'prefetch' argument.
@@ -2317,7 +2318,9 @@ class JIRA:
         Returns:
             Issue
         """
-        data: dict[str, Any] = _field_worker(fields, **fieldargs)
+        data: dict[str, Any] = _field_worker(
+            fields.copy() if fields is not None else None, **fieldargs
+        )
 
         p = data["fields"]["project"]
 
