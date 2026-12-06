@@ -1012,6 +1012,27 @@ def test_int_ids_build_url(
     assert requests_mock.last_request.url == url
 
 
+def test_create_issue_does_not_mutate_input_fields(offline_jira, requests_mock):
+    api = f"{offline_jira.server_url}/rest/api/2"
+    requests_mock.get(f"{api}/project/ABC", json={"id": "10000", "key": "ABC"})
+    requests_mock.post(
+        f"{api}/issue", json={"id": "10001", "key": "ABC-1"}, status_code=201
+    )
+    fields = {"project": "ABC", "issuetype": 12, "summary": "Test issue"}
+
+    issue = offline_jira.create_issue(fields=fields, prefetch=False)
+
+    assert issue.key == "ABC-1"
+    assert requests_mock.last_request.json() == {
+        "fields": {
+            "project": {"id": "10000"},
+            "issuetype": {"id": 12},
+            "summary": "Test issue",
+        }
+    }
+    assert fields == {"project": "ABC", "issuetype": 12, "summary": "Test issue"}
+
+
 def test_client_retry_config():
     client = jira.client.JIRA(
         server="https://jira.example.com",
