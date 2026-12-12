@@ -296,6 +296,18 @@ content needs to be formatted using the Atlassian Document Format (ADF)::
 Fields
 ------
 
+Filter worklogs by their start time on Jira Cloud. The bounds are Unix timestamps
+in milliseconds::
+
+    worklogs = jira.worklogs(
+        "ABC-1",
+        started_after=1724166000000,
+        started_before=1724252400000,
+    )
+
+Either bound can be supplied on its own, and filters can be combined with
+``expand="properties"``.
+
 Example for accessing the worklogs::
 
     issue.fields.worklog.worklogs                                 # list of Worklog objects
