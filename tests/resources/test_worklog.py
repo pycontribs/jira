@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 
 import jira.client
@@ -97,6 +99,43 @@ class TestWorklogOffline:
             {"expand": ["properties"]},
             {"expand": ["properties"]},
         ]
+
+    @pytest.mark.parametrize("rest_api_version", ["2", "3"])
+    @pytest.mark.parametrize(
+        "filters,expected",
+        [
+            ({}, {}),
+            ({"started_after": 0}, {"startedAfter": ["0"]}),
+            ({"started_before": 0}, {"startedBefore": ["0"]}),
+            (
+                {"started_after": 1724166000000, "started_before": 1724252400000},
+                {"startedAfter": ["1724166000000"], "startedBefore": ["1724252400000"]},
+            ),
+        ],
+    )
+    def test_worklogs_date_filters(
+        self, requests_mock, rest_api_version, filters, expected
+    ):
+        client = jira.client.JIRA(
+            server="https://jira.example.com",
+            options={"rest_api_version": rest_api_version},
+            get_server_info=False,
+            validate=False,
+        )
+        url = (
+            f"https://jira.example.com/rest/api/{rest_api_version}/issue/ABC-1/worklog"
+        )
+        requests_mock.get(
+            url,
+            json={"worklogs": [{"id": "100", "self": f"{url}/100"}]},
+        )
+
+        worklogs = client.worklogs("ABC-1", "properties", **filters)
+
+        query = parse_qs(urlsplit(requests_mock.last_request.url).query)
+        assert query == {"expand": ["properties"], **expected}
+        assert isinstance(worklogs[0], jira.resources.Worklog)
+        assert worklogs[0].id == "100"
 
     @pytest.mark.parametrize("notify,expected", [(False, True), (True, False)])
     def test_add_worklog_notify(self, requests_mock, notify, expected):

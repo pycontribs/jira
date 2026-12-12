@@ -3340,19 +3340,33 @@ class JIRA:
 
     @translate_resource_args
     def worklogs(
-        self, issue: str | int | Issue, expand: str | None = None
+        self,
+        issue: str | int | Issue,
+        expand: str | None = None,
+        *,
+        started_after: int | None = None,
+        started_before: int | None = None,
     ) -> list[Worklog]:
         """Get a list of worklog Resources from the server for an issue.
 
         Args:
             issue (str | int | Issue): ID or key of the issue to get worklogs from
             expand (Optional[str]): extra information to fetch inside each resource
+            started_after (Optional[int]): Filter by minimum worklog start time,
+                as a Unix timestamp in milliseconds (Jira Cloud).
+            started_before (Optional[int]): Filter by maximum worklog start time,
+                as a Unix timestamp in milliseconds (Jira Cloud).
+
         Returns:
             List[Worklog]
         """
-        params = {}
+        params: dict[str, str | int] = {}
         if expand:
             params["expand"] = expand
+        if started_after is not None:
+            params["startedAfter"] = started_after
+        if started_before is not None:
+            params["startedBefore"] = started_before
         r_json = self._get_json("issue/" + str(issue) + "/worklog", params=params)
         worklogs = [
             Worklog(self._options, self._session, raw_worklog_json)
