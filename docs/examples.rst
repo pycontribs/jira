@@ -293,6 +293,18 @@ content needs to be formatted using the Atlassian Document Format (ADF)::
       }
     jira.add_comment("AB-123", comment)
 
+Filters
+-------
+
+On Jira Cloud, search the filters visible to the current user by name.
+Set ``maxResults=0`` to fetch all matching filters across pages::
+
+    filters = jira.search_filters("Release", expand="jql", maxResults=0)
+    for saved_filter in filters:
+        print(saved_filter.id, saved_filter.name, saved_filter.jql)
+
+See :py:meth:`jira.client.JIRA.search_filters` for additional search parameters.
+
 Fields
 ------
 

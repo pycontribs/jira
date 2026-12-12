@@ -1959,6 +1959,54 @@ class JIRA:
         """
         return self._find_for_resource(Filter, id)
 
+    @cloud_api
+    def search_filters(
+        self,
+        filter_name: str | None = None,
+        startAt: int = 0,
+        maxResults: int = 50,
+        *,
+        account_id: str | None = None,
+        group_id: str | None = None,
+        project_id: int | None = None,
+        filter_ids: Sequence[int] | None = None,
+        order_by: str | None = None,
+        expand: str | None = None,
+    ) -> ResultList[Filter]:
+        """Search visible filters on Jira Cloud.
+
+        Args:
+            filter_name (str): Match filters whose names contain this string.
+            startAt (int): Index of the first filter to return (Default: 0).
+            maxResults (int): Maximum number of filters to return (Default: 50).
+                If 0, fetch all matching filters in batches.
+            account_id (str): Return filters owned by this account.
+            group_id (str): Return filters shared with this group.
+            project_id (int): Return filters shared with this project.
+            filter_ids (Sequence[int]): Restrict results to these filter IDs.
+            order_by (str): Sort field, optionally prefixed with ``+`` or ``-``.
+            expand (str): Comma-separated properties to include, such as ``jql,owner``.
+
+        Returns:
+            ResultList[Filter]: Matching filters, or ``None`` on Jira Server.
+        """
+        params = {
+            key: value
+            for key, value in {
+                "filterName": filter_name,
+                "accountId": account_id,
+                "groupId": group_id,
+                "projectId": project_id,
+                "id": filter_ids,
+                "orderBy": order_by,
+                "expand": expand,
+            }.items()
+            if value is not None
+        }
+        return self._fetch_pages(
+            Filter, "values", "filter/search", startAt, maxResults, params
+        )
+
     def favourite_filters(self) -> list[Filter]:
         """Get a list of filter Resources which are the favorites of the currently authenticated user.
 
