@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -108,6 +109,22 @@ class TestWorklogOffline:
             ({"started_after": 0}, {"startedAfter": ["0"]}),
             ({"started_before": 0}, {"startedBefore": ["0"]}),
             (
+                {
+                    "started_after": datetime(
+                        1970,
+                        1,
+                        1,
+                        5,
+                        30,
+                        0,
+                        123000,
+                        tzinfo=timezone(timedelta(hours=5, minutes=30)),
+                    ),
+                    "started_before": datetime(1970, 1, 1, 0, 0, 1, tzinfo=UTC),
+                },
+                {"startedAfter": ["123"], "startedBefore": ["1000"]},
+            ),
+            (
                 {"started_after": 1724166000000, "started_before": 1724252400000},
                 {"startedAfter": ["1724166000000"], "startedBefore": ["1724252400000"]},
             ),
@@ -122,6 +139,7 @@ class TestWorklogOffline:
             get_server_info=False,
             validate=False,
         )
+        client.deploymentType = "Cloud"
         url = (
             f"https://jira.example.com/rest/api/{rest_api_version}/issue/ABC-1/worklog"
         )
@@ -136,6 +154,22 @@ class TestWorklogOffline:
         assert query == {"expand": ["properties"], **expected}
         assert isinstance(worklogs[0], jira.resources.Worklog)
         assert worklogs[0].id == "100"
+
+    @pytest.mark.parametrize("deployment", ["Server", "Data Center", None])
+    @pytest.mark.parametrize("bound", ["started_after", "started_before"])
+    def test_worklog_filters_require_cloud(
+        self, offline_jira, requests_mock, deployment, bound
+    ):
+        offline_jira.deploymentType = deployment
+        with pytest.raises(ValueError, match="Jira Cloud"):
+            offline_jira.worklogs("ABC-1", **{bound: 0})
+        assert not requests_mock.called
+
+    def test_worklog_filters_reject_naive_datetime(self, offline_jira, requests_mock):
+        offline_jira.deploymentType = "Cloud"
+        with pytest.raises(ValueError, match="timezone"):
+            offline_jira.worklogs("ABC-1", started_before=datetime(2024, 1, 1))
+        assert not requests_mock.called
 
     @pytest.mark.parametrize("notify,expected", [(False, True), (True, False)])
     def test_add_worklog_notify(self, requests_mock, notify, expected):
