@@ -296,6 +296,21 @@ content needs to be formatted using the Atlassian Document Format (ADF)::
 Fields
 ------
 
+Filter worklogs by their start time on Jira Cloud. Each bound accepts a
+timezone-aware datetime or a Unix timestamp in milliseconds::
+
+    from datetime import UTC, datetime
+
+    worklogs = jira.worklogs(
+        "ABC-1",
+        started_after=datetime(2024, 8, 20, tzinfo=UTC),
+        started_before=datetime(2024, 8, 21, tzinfo=UTC),
+    )
+
+Either bound can be supplied on its own, and filters can be combined with
+``expand="properties"``. Supplying a bound raises ``ValueError`` if the client
+cannot confirm a Cloud deployment, including when ``get_server_info=False``.
+
 Example for accessing the worklogs::
 
     issue.fields.worklog.worklogs                                 # list of Worklog objects

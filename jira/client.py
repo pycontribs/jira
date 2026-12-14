@@ -3340,19 +3340,50 @@ class JIRA:
 
     @translate_resource_args
     def worklogs(
-        self, issue: str | int | Issue, expand: str | None = None
+        self,
+        issue: str | int | Issue,
+        expand: str | None = None,
+        *,
+        started_after: int | datetime.datetime | None = None,
+        started_before: int | datetime.datetime | None = None,
     ) -> list[Worklog]:
         """Get a list of worklog Resources from the server for an issue.
+
+        Start-time filters require Jira Cloud detection. Leave ``get_server_info=True``
+        when creating the client so it can identify a Cloud deployment.
 
         Args:
             issue (str | int | Issue): ID or key of the issue to get worklogs from
             expand (Optional[str]): extra information to fetch inside each resource
+            started_after: Minimum start time as an integer in milliseconds since the Unix epoch
+                or a timezone-aware datetime.
+            started_before: Maximum start time as an integer in milliseconds since the Unix epoch
+                or a timezone-aware datetime.
+
+        Raises:
+            ValueError: If a bound is supplied without a detected Jira Cloud deployment
+                or a datetime has no timezone.
+
         Returns:
             List[Worklog]
         """
-        params = {}
+        params: dict[str, str | int] = {}
         if expand:
             params["expand"] = expand
+        for key, bound in (
+            ("startedAfter", started_after),
+            ("startedBefore", started_before),
+        ):
+            if bound is None:
+                continue
+            if not self._is_cloud:
+                raise ValueError("Worklog start-time filters require Jira Cloud.")
+            if isinstance(bound, datetime.datetime):
+                if bound.utcoffset() is None:
+                    raise ValueError(f"{key} requires a timezone-aware datetime.")
+                epoch = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+                bound = (bound - epoch) // datetime.timedelta(milliseconds=1)
+            params[key] = bound
         r_json = self._get_json("issue/" + str(issue) + "/worklog", params=params)
         worklogs = [
             Worklog(self._options, self._session, raw_worklog_json)
