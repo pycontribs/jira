@@ -446,6 +446,22 @@ def test_fetch_pages_search_token_lets_backend_pick_batch_size(
     assert len(issues) == 1
 
 
+@pytest.mark.parametrize("lead_field", ["leadUserName", "leadAccountId"])
+def test_create_component_lead(offline_jira, requests_mock, lead_field):
+    requests_mock.post(
+        offline_jira._get_url("component"), json={"id": "1", "name": "c", "self": "x"}
+    )
+
+    offline_jira.create_component("c", "PROJ", **{lead_field: "lead"})
+
+    assert requests_mock.last_request.json() == {
+        "name": "c",
+        "project": "PROJ",
+        "isAssigneeTypeValid": False,
+        lead_field: "lead",
+    }
+
+
 @pytest.mark.parametrize("is_cloud", [True, False], ids=["cloud", "server"])
 def test_search_issues_max_results_above_server_cap(offline_jira, is_cloud):
     """Regression test for https://github.com/pycontribs/jira/issues/1819."""

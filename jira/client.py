@@ -1583,6 +1583,7 @@ class JIRA:
         leadUserName: str | None = None,
         assigneeType: str | None = None,
         isAssigneeTypeValid: bool = False,
+        leadAccountId: str | None = None,
     ) -> Component:
         """Create a component inside a project and return a Resource for it.
 
@@ -1590,9 +1591,10 @@ class JIRA:
             name (str): name of the component
             project (str | Project): key of the project to create the component in
             description (str): a description of the component
-            leadUserName (Optional[str]): the username of the user responsible for this component
+            leadUserName (Optional[str]): the username of the user responsible for this component (Jira Server/Data Center)
             assigneeType (Optional[str]): see the ComponentBean.AssigneeType class for valid values
             isAssigneeTypeValid (bool): True specifies whether the assignee type is acceptable (Default: ``False``)
+            leadAccountId (Optional[str]): the account ID of the user responsible for this component (Jira Cloud)
 
         Returns:
             Component
@@ -1606,6 +1608,8 @@ class JIRA:
             data["description"] = description
         if leadUserName is not None:
             data["leadUserName"] = leadUserName
+        if leadAccountId is not None:
+            data["leadAccountId"] = leadAccountId
         if assigneeType is not None:
             data["assigneeType"] = assigneeType
 
