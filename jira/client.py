@@ -3349,11 +3349,16 @@ class JIRA:
     ) -> list[Worklog]:
         """Get a list of worklog Resources from the server for an issue.
 
+        Start-time filters require Jira Cloud detection. Leave ``get_server_info=True``
+        when creating the client so it can identify a Cloud deployment.
+
         Args:
             issue (str | int | Issue): ID or key of the issue to get worklogs from
             expand (Optional[str]): extra information to fetch inside each resource
-            started_after: Minimum start time as Unix milliseconds or a timezone-aware datetime.
-            started_before: Maximum start time as Unix milliseconds or a timezone-aware datetime.
+            started_after: Minimum start time as an integer in milliseconds since the Unix epoch
+                or a timezone-aware datetime.
+            started_before: Maximum start time as an integer in milliseconds since the Unix epoch
+                or a timezone-aware datetime.
 
         Raises:
             ValueError: If a bound is supplied without a detected Jira Cloud deployment
