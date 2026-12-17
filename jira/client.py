@@ -6143,7 +6143,8 @@ class JIRA:
         """Add a user to an existing group.
 
         Args:
-            username (str): Username that will be added to specified group.
+            username (str): username (Server/DC) or account ID (Cloud) of the user that will be added to
+              specified group.
             group (str): Group that the user will be added to.
 
         Returns:
@@ -6151,7 +6152,10 @@ class JIRA:
         """
         url = self._get_latest_url("group/user")
         x = {"groupname": group}
-        y = {"name": username}
+        if self._is_cloud:
+            y = {"accountId": self._get_user_id(username)}
+        else:
+            y = {"name": username}
 
         payload = json.dumps(y)
 
@@ -6165,14 +6169,18 @@ class JIRA:
         """Remove a user from a group.
 
         Args:
-            username (str): The user to remove from the group.
+            username (str): username (Server/DC) or account ID (Cloud) of the user to remove from the
+              group.
             groupname (str): The group that the user will be removed from.
 
         Returns:
             bool
         """
         url = self._get_latest_url("group/user")
-        x = {"groupname": groupname, "username": username}
+        if self._is_cloud:
+            x = {"groupname": groupname, "accountId": self._get_user_id(username)}
+        else:
+            x = {"groupname": groupname, "username": username}
 
         self._session.delete(url, params=x)
 

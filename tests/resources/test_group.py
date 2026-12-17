@@ -111,3 +111,40 @@ class TestGroupOffline:
             {"groupname": ["devs"]},
             {"groupname": ["devs"], "startAt": ["2"]},
         ]
+
+    @staticmethod
+    def _cloud_client() -> jira.client.JIRA:
+        client = jira.client.JIRA(
+            server="https://example.atlassian.net",
+            get_server_info=False,
+            validate=False,
+        )
+        client.deploymentType = "Cloud"
+        return client
+
+    def test_add_user_to_group_sends_account_id_on_cloud(self, requests_mock):
+        """Regression test for https://github.com/pycontribs/jira/issues/1361."""
+        client = self._cloud_client()
+        url = "https://example.atlassian.net/rest/api/latest/group/user"
+        requests_mock.post(url, status_code=201, json={"name": "devs"})
+
+        result = client.add_user_to_group("5b10ac8d82e05b22cc7d4ef5", "devs")
+
+        assert result == {"name": "devs"}
+        [request] = requests_mock.request_history
+        assert parse_qs(urlsplit(request.url).query) == {"groupname": ["devs"]}
+        assert request.json() == {"accountId": "5b10ac8d82e05b22cc7d4ef5"}
+
+    def test_remove_user_from_group_sends_account_id_on_cloud(self, requests_mock):
+        """Regression test for https://github.com/pycontribs/jira/issues/1361."""
+        client = self._cloud_client()
+        url = "https://example.atlassian.net/rest/api/latest/group/user"
+        requests_mock.delete(url)
+
+        assert client.remove_user_from_group("5b10ac8d82e05b22cc7d4ef5", "devs")
+
+        [request] = requests_mock.request_history
+        assert parse_qs(urlsplit(request.url).query) == {
+            "groupname": ["devs"],
+            "accountId": ["5b10ac8d82e05b22cc7d4ef5"],
+        }
