@@ -3611,7 +3611,7 @@ class JIRA:
         Returns:
             List[IssueLinkType]
         """
-        if not hasattr(self, "self._cached_issue_link_types") or force:
+        if not hasattr(self, "_cached_issue_link_types") or force:
             r_json = self._get_json("issueLinkType")
             self._cached_issue_link_types = [
                 IssueLinkType(self._options, self._session, raw_link_json)
