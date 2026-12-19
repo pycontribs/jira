@@ -3546,18 +3546,29 @@ class JIRA:
         issue_link_types = self.issue_link_types()
 
         if isinstance(type, str):
-            # A name match wins over inward/outward text, which another type's
-            # name can duplicate.
-            link_type = next((lt for lt in issue_link_types if lt.name == type), None)
-            if link_type is None:
-                for lt in issue_link_types:
+
+            def find_link_type(
+                link_types: list[IssueLinkType],
+            ) -> tuple[IssueLinkType | None, bool]:
+                # A name match wins over inward/outward text, which another
+                # type's name can duplicate. Returns (type, swap issues).
+                for lt in link_types:
+                    if lt.name == type:
+                        return lt, False
+                for lt in link_types:
                     if lt.outward == type:
-                        link_type = lt
-                        break
+                        return lt, False
                     if lt.inward == type:
-                        link_type = lt
-                        inwardIssue, outwardIssue = outwardIssue, inwardIssue
-                        break
+                        return lt, True
+                return None, False
+
+            link_type, swap = find_link_type(issue_link_types)
+            if link_type is None:
+                # The cached list may predate a link type added on the server.
+                issue_link_types = self.issue_link_types(force=True)
+                link_type, swap = find_link_type(issue_link_types)
+            if swap:
+                inwardIssue, outwardIssue = outwardIssue, inwardIssue
             if link_type is None:
                 self.log.warning(
                     f"Warning: Specified issue link type {type} is not present in the list of link types"
