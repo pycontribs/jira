@@ -278,6 +278,9 @@ def test_resource_and_its_key_send_the_same_request(
     def sent(
         args: list[Any], call_kwargs: dict[str, Any]
     ) -> list[tuple[str, str, bytes]]:
+        # Start each call with an empty issue link type cache so key and
+        # Resource calls issue the same requests.
+        client.__dict__.pop("_cached_issue_link_types", None)
         start = len(requests_mock.request_history)
         method(*args, **call_kwargs)
         return [

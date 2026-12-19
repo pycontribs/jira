@@ -1012,6 +1012,88 @@ def test_int_ids_build_url(
     assert requests_mock.last_request.url == url
 
 
+def test_issue_link_types_caches_until_forced(requests_mock):
+    client = jira.client.JIRA(
+        server="https://jira.example.com", get_server_info=False, validate=False
+    )
+    url = "https://jira.example.com/rest/api/2/issueLinkType"
+    requests_mock.get(
+        url,
+        [
+            {
+                "json": {
+                    "issueLinkTypes": [
+                        {
+                            "id": "1",
+                            "name": "Blocks",
+                            "inward": "is blocked by",
+                            "outward": "blocks",
+                        }
+                    ]
+                }
+            },
+            {
+                "json": {
+                    "issueLinkTypes": [
+                        {
+                            "id": "2",
+                            "name": "Duplicate",
+                            "inward": "is duplicated by",
+                            "outward": "duplicates",
+                        }
+                    ]
+                }
+            },
+        ],
+    )
+
+    first = client.issue_link_types()
+    second = client.issue_link_types()
+
+    assert second is first
+    assert [link_type.name for link_type in first] == ["Blocks"]
+    assert requests_mock.call_count == 1
+
+    refreshed = client.issue_link_types(force=True)
+
+    assert [link_type.name for link_type in refreshed] == ["Duplicate"]
+    assert requests_mock.call_count == 2
+
+
+def test_create_issue_link_refreshes_cached_link_types_on_miss(requests_mock):
+    client = jira.client.JIRA(
+        server="https://jira.example.com", get_server_info=False, validate=False
+    )
+    blocks = {
+        "id": "1",
+        "name": "Blocks",
+        "inward": "is blocked by",
+        "outward": "blocks",
+    }
+    clones = {
+        "id": "2",
+        "name": "Cloners",
+        "inward": "is cloned by",
+        "outward": "clones",
+    }
+    requests_mock.get(
+        "https://jira.example.com/rest/api/2/issueLinkType",
+        [
+            {"json": {"issueLinkTypes": [blocks]}},
+            {"json": {"issueLinkTypes": [blocks, clones]}},
+        ],
+    )
+    post = requests_mock.post("https://jira.example.com/rest/api/2/issueLink")
+
+    client.issue_link_types()  # cache populated before "Cloners" exists
+    client.create_issue_link("is cloned by", "A-1", "B-2")
+
+    body = post.last_request.json()
+    assert body["type"]["name"] == "Cloners"
+    assert body["inwardIssue"] == {"key": "B-2"}
+    assert body["outwardIssue"] == {"key": "A-1"}
+
+
 def test_client_retry_config():
     client = jira.client.JIRA(
         server="https://jira.example.com",
