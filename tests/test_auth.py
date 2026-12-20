@@ -87,6 +87,38 @@ def test_token_auth(cl_admin: jira.client.JIRA):
 
 @pytest.mark.unit
 class TestAuthOffline:
+    def test_custom_auth_handler(self, requests_mock):
+        class HeaderAuth(requests.auth.AuthBase):
+            def __call__(self, request):
+                request.headers["X-Custom-Auth"] = "present"
+                return request
+
+        client = jira.client.JIRA(
+            server="https://mocked.jira.invalid",
+            auth=HeaderAuth(),
+            get_server_info=False,
+        )
+        requests_mock.get(MYSELF, json={"name": "user"})
+
+        client.myself()
+
+        assert requests_mock.last_request.headers["X-Custom-Auth"] == "present"
+
+    def test_custom_session(self, requests_mock):
+        session = requests.Session()
+        session.headers["X-Custom-Session"] = "present"
+        client = jira.client.JIRA(
+            server="https://mocked.jira.invalid",
+            session=session,
+            get_server_info=False,
+        )
+        requests_mock.get(MYSELF, json={"name": "user"})
+
+        client.myself()
+
+        assert client._session is session
+        assert requests_mock.last_request.headers["X-Custom-Session"] == "present"
+
     def test_cookie_auth_retry(self, requests_mock):
         """Test Cookie based authentication retry logic works."""
         # GIVEN: a mocked Jira that always returns 401 on the auth URL

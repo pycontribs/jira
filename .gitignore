@@ -29,8 +29,8 @@ tests/test-reports-*/*
 /AUTHORS
 /tests/build
 /.pytest_cache
-/.vscode
 /node_modules
 .mypy_cache/
 .DS_Store
 .envrc
+config.bat

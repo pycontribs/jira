@@ -10,6 +10,8 @@ import requests
 
 from jira import JIRA
 
+import utils.transport
+import utils.session
 CI_JIRA_URL = environ.get("CI_JIRA_URL")
 CI_TYPE = environ.get("CI_JIRA_TYPE")
 
