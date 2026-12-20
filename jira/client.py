@@ -710,9 +710,10 @@ class JIRA:
         max_retries: int = 3,
         proxies: Any | None = None,
         timeout: None | float | tuple[float, float] | tuple[float, None] | None = None,
-        auth: tuple[str, str] | None = None,
+        auth: tuple[str, str] | AuthBase | None = None,
         default_batch_sizes: dict[type[Resource], int | None] | None = None,
         max_retry_delay: int = 60,
+        session: requests.Session | None = None,
     ) -> None:
         """Construct a Jira client instance.
 
@@ -779,7 +780,8 @@ class JIRA:
               Obviously this means that you cannot rely on the return code when this is enabled.
             max_retries (int): Sets the amount Retries for the HTTP sessions initiated by the client. (Default: ``3``)
             proxies (Optional[Any]): Sets the proxies for the HTTP session.
-            auth (Optional[Tuple[str,str]]): Set a cookie auth token if this is required.
+            session (Optional[requests.Session]): Use a pre-configured requests session for API calls.
+            auth (Optional[Union[Tuple[str, str], requests.auth.AuthBase]]): Set cookie auth credentials or a custom requests authentication handler.
             logging (bool): True enables loglevel to info => else critical. (Default: ``True``)
             default_batch_sizes (Optional[Dict[Type[Resource], Optional[int]]]): Manually specify the batch-sizes for
               the paginated retrieval of different item types. `Resource` is used as a fallback for every item type not
@@ -847,13 +849,15 @@ class JIRA:
         assert isinstance(self._options["headers"], dict)  # for mypy benefit
 
         # Create Session object and update with config options first
-        self._session = ResilientSession(
+        self._session = session or ResilientSession(
             timeout=timeout, max_retries=max_retries, max_retry_delay=max_retry_delay
         )
         # Add the client authentication certificate to the request if configured
-        self._add_client_cert_to_session()
+        if session is None or "client_cert" in options:
+            self._add_client_cert_to_session()
         # Add the SSL Cert to the request if configured
-        self._add_ssl_cert_verify_strategy_to_session()
+        if session is None or "verify" in options:
+            self._add_ssl_cert_verify_strategy_to_session()
 
         self._session.headers.update(self._options["headers"])
 
@@ -876,9 +880,12 @@ class JIRA:
         elif kerberos:
             self._create_kerberos_session(kerberos_options=kerberos_options)
         elif auth:
-            self._create_cookie_auth(auth)
-            # always log in for cookie based auth, as we need a first request to be logged in
-            validate = True
+            if isinstance(auth, AuthBase):
+                self._session.auth = auth
+            else:
+                self._create_cookie_auth(auth)
+                # always log in for cookie based auth, as we need a first request to be logged in
+                validate = True
 
         self.auth = auth
         if validate:
