@@ -3892,31 +3892,33 @@ class JIRA:
     ) -> dict[str, Any]:
         """Register an image file as a project avatar.
 
-        The avatar created is temporary and must be confirmed before it can be used.
+        On Jira Cloud, pass ``auto_confirm=True`` to upload the image with
+        default cropping and return the created avatar. Cloud has no temporary
+        upload step. Use :py:meth:`set_project_avatar` to display the avatar.
 
-        Avatar images are specified by a filename, size, and file object. By default, the client will attempt to autodetect the picture's content type and raises ValueError if it is not BMP, GIF, JPEG, PNG or WBMP.
-
-        The ``contentType`` argument can be used to explicitly set the value (note that Jira will reject any type other than the well-known ones for images, e.g. ``image/jpg``, ``image/png``, etc.)
-
-        This method returns a dict of properties that can be used to crop a subarea of a larger image for use.
-        This dict should be saved and passed to :py:meth:`confirm_project_avatar` to finish the avatar creation process.
-        If you want to confirm the avatar with Jira's default cropping,
-        pass the 'auto_confirm' argument with a truthy value and :py:meth:`confirm_project_avatar` will be called for you before this method returns.
+        On Server and Data Center, this method returns the cropping properties
+        of a temporary avatar. Pass them to :py:meth:`confirm_project_avatar`
+        to finish the upload, or set ``auto_confirm=True`` to confirm the
+        default crop automatically.
 
         Args:
             project (str | int | Project): ID or key of the project to create the avatar in
-            filename (str): name of the avatar file
-            size (int): size of the avatar file
-            avatar_img (bytes): file-like object holding the avatar
-            contentType (str): explicit specification for the avatar image's content-type
-            auto_confirm (bool): True to automatically confirm the temporary avatar by calling :py:meth:`confirm_project_avatar` with the return value of this method. (Default: ``False``)
+            filename (str): Path to the avatar file. Ignored on Cloud.
+            size (int): Size of the avatar file in bytes. Ignored on Cloud.
+            avatar_img (bytes): Image data to upload.
+            contentType (str): Image MIME type. Detected from the data if omitted.
+            auto_confirm (bool): Use default cropping and return the created avatar.
+                Required on Cloud. (Default: ``False``)
 
+        Raises:
+            ValueError: If a temporary upload is requested on Cloud or the
+                image type cannot be detected.
         """
-        size_from_file = os.path.getsize(filename)
-        if size != size_from_file:
-            size = size_from_file
-
-        params: dict[str, int | str] = {"filename": filename, "size": size}
+        if self._is_cloud and not auto_confirm:
+            raise ValueError(
+                "Jira Cloud does not support temporary project avatars. "
+                "Pass auto_confirm=True to upload with default cropping."
+            )
 
         headers: dict[str, Any] = {"X-Atlassian-Token": "no-check"}
         if contentType is not None:
@@ -3925,6 +3927,16 @@ class JIRA:
             # try to detect content-type, this may return None
             headers["content-type"] = self._get_mime_type(avatar_img)
 
+        if self._is_cloud:
+            # Cloud interprets size as a crop dimension in pixels.
+            url = self._get_url(f"project/{project}/avatar2")
+            return json_loads(self._session.post(url, headers=headers, data=avatar_img))
+
+        size_from_file = os.path.getsize(filename)
+        if size != size_from_file:
+            size = size_from_file
+
+        params: dict[str, int | str] = {"filename": filename, "size": size}
         url = self._get_url(f"project/{project}/avatar/temporary")
         r = self._session.post(url, params=params, headers=headers, data=avatar_img)
 
