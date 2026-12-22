@@ -9,7 +9,7 @@ from http import HTTPStatus
 from typing import Any, TypeGuard
 
 from requests import Response, Session
-from requests.exceptions import ConnectionError
+from requests.exceptions import ChunkedEncodingError, ConnectionError
 from requests.structures import CaseInsensitiveDict
 
 from jira.exceptions import JIRAError
@@ -219,7 +219,7 @@ class ResilientSession(Session):
         retry_number = 0
         exception: Exception | None = None
         response: Response | None = None
-        response_or_exception: ConnectionError | Response | None
+        response_or_exception: ChunkedEncodingError | ConnectionError | Response | None
 
         processed_kwargs = self._jira_prepare(**kwargs)
 
@@ -239,7 +239,7 @@ class ResilientSession(Session):
                     self.__handle_known_ok_response_errors(response)
                     return response
             # Can catch further exceptions as required below
-            except ConnectionError as e:
+            except (ChunkedEncodingError, ConnectionError) as e:
                 exception = e
 
             # Decide if we should keep retrying
@@ -281,7 +281,7 @@ class ResilientSession(Session):
 
     def __recoverable(
         self,
-        response: ConnectionError | Response | None,
+        response: ChunkedEncodingError | ConnectionError | Response | None,
         url: str | bytes,
         request_method: str,
         counter: int = 1,
@@ -290,7 +290,7 @@ class ResilientSession(Session):
 
         Exponentially delays if recoverable.
 
-        At this moment it supports: 429, 503
+        At this moment it supports: 429, 503, ConnectionError and ChunkedEncodingError
 
         Args:
             response (Optional[Union[ConnectionError, Response]]): The response or exception.
@@ -305,7 +305,15 @@ class ResilientSession(Session):
         suggested_delay = -1  # Controls return value AND whether we delay or not, Not-recoverable by default
         msg = str(response)
 
-        if isinstance(response, ConnectionError):
+        if isinstance(response, ChunkedEncodingError):
+            suggested_delay = 10 * 2**counter
+
+            LOG.warning(
+                f"Got ChunkedEncodingError [{response}] on {request_method} "
+                + f"{url}\n"  # type: ignore[str-bytes-safe]
+            )
+
+        elif isinstance(response, ConnectionError):
             suggested_delay = 10 * 2**counter
 
             LOG.warning(
