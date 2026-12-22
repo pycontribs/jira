@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from requests import Response
+from requests.exceptions import ChunkedEncodingError
 
 import jira.resilientsession
 from jira.exceptions import JIRAError
@@ -175,6 +176,49 @@ class TestResilientSessionOffline:
             call_args.args[0] for call_args in mocked_sleep_method.call_args_list
         ):
             assert actual_sleep >= RETRY_AFTER_SECONDS
+
+    @patch("requests.Session.request")
+    @patch(f"{jira.resilientsession.__name__}.time.sleep")
+    def test_chunked_encoding_error_is_retried(
+        self,
+        mocked_sleep_method: Mock,
+        mocked_request_method: Mock,
+    ):
+        max_retries = 2
+        mocked_response: Response = Response()
+        mocked_response.status_code = HTTPStatus.OK
+        mocked_response._content = b""
+        mocked_request_method.side_effect = [
+            ChunkedEncodingError("Connection broken: InvalidChunkLength"),
+            ChunkedEncodingError("Connection broken: InvalidChunkLength"),
+            mocked_response,
+        ]
+
+        session = jira.resilientsession.ResilientSession(max_retries=max_retries)
+        response = session.get("mocked_url")
+
+        assert response is mocked_response
+        assert mocked_request_method.call_count == 3
+        assert mocked_sleep_method.call_count == 2
+
+    @patch("requests.Session.request")
+    @patch(f"{jira.resilientsession.__name__}.time.sleep")
+    def test_chunked_encoding_error_raises_after_max_retries(
+        self,
+        mocked_sleep_method: Mock,
+        mocked_request_method: Mock,
+    ):
+        max_retries = 1
+        mocked_request_method.side_effect = ChunkedEncodingError(
+            "Connection broken: InvalidChunkLength"
+        )
+
+        session = jira.resilientsession.ResilientSession(max_retries=max_retries)
+        with pytest.raises(ChunkedEncodingError):
+            session.get("mocked_url")
+
+        assert mocked_request_method.call_count == 1 + max_retries
+        assert mocked_sleep_method.call_count == max_retries
 
     @pytest.mark.parametrize(
         "status_code,headers,content,expected_errors",
