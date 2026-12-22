@@ -7,6 +7,7 @@ import json
 import logging
 import sys
 import types
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
@@ -1010,6 +1011,61 @@ def test_int_ids_build_url(
 
     assert requests_mock.last_request.method == http_method
     assert requests_mock.last_request.url == url
+
+
+def test_create_project_avatar_cloud(offline_jira, requests_mock):
+    offline_jira.deploymentType = "Cloud"
+    url = "https://jira.atlassian.com/rest/api/2/project/TEST"
+    path = Path(__file__).with_name("icon.png")
+    image = path.read_bytes()
+    avatar = {"id": "1010", "isSelected": False}
+    requests_mock.post(f"{url}/avatar/temporary", status_code=405)
+    requests_mock.post(f"{url}/avatar2", status_code=201, json=avatar)
+
+    result = offline_jira.create_temp_project_avatar(
+        "TEST", str(path), len(image), image, auto_confirm=True
+    )
+
+    assert result == avatar
+    assert requests_mock.call_count == 1
+    request = requests_mock.last_request
+    assert request.url == f"{url}/avatar2"
+    assert request.headers["Content-Type"] == "image/png"
+    assert request.headers["X-Atlassian-Token"] == "no-check"
+    assert request.body == image
+
+
+def test_cloud_requires_auto_confirm(offline_jira, requests_mock):
+    offline_jira.deploymentType = "Cloud"
+    with pytest.raises(ValueError, match="auto_confirm=True"):
+        offline_jira.create_temp_project_avatar("TEST", "avatar.png", 3, b"png")
+    assert not requests_mock.called
+
+
+@pytest.mark.parametrize("auto_confirm", [False, True])
+def test_create_project_avatar_server(offline_jira, requests_mock, auto_confirm):
+    url = "https://jira.atlassian.com/rest/api/2/project/10000/avatar"
+    path = Path(__file__).with_name("icon.png")
+    image = path.read_bytes()
+    crop = {"x": 0, "y": 0, "size": 32}
+    avatar = {"id": "1010"}
+    requests_mock.post(f"{url}/temporary", json=crop)
+    requests_mock.post(url, json=avatar)
+
+    result = offline_jira.create_temp_project_avatar(
+        10000,
+        str(path),
+        len(image),
+        image,
+        contentType="image/png",
+        auto_confirm=auto_confirm,
+    )
+
+    assert result == (avatar if auto_confirm else crop)
+    assert requests_mock.call_count == (2 if auto_confirm else 1)
+    assert requests_mock.request_history[0].qs["size"] == [str(len(image))]
+    if auto_confirm:
+        assert requests_mock.last_request.json() == crop
 
 
 def test_client_retry_config():
