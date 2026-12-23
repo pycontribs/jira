@@ -1923,7 +1923,7 @@ class JIRA:
             {
                 "color": color,
                 "ignoreUriAndModuleKeyValidation": ignore_uri_and_module_key_validation,
-                "module_key": module_key,
+                "moduleKey": module_key,
                 "position": position,
                 "title": title,
                 "uri": uri,

@@ -1069,6 +1069,16 @@ def test_get_mime_type(buff, expected):
         assert client._get_mime_type(buff) == expected
 
 
+def test_add_gadget_to_dashboard_sends_module_key(offline_jira, requests_mock):
+    offline_jira.deploymentType = "Cloud"
+    url = "https://jira.atlassian.com/rest/api/2/dashboard/1/gadget"
+    requests_mock.post(url, json={"id": "2"})
+
+    offline_jira.add_gadget_to_dashboard("1", module_key="com.example:gadget")
+
+    assert requests_mock.last_request.json() == {"moduleKey": "com.example:gadget"}
+
+
 def test_fetch_pages_uses_caller_start_at_when_response_has_none(offline_jira):
     def page(start: int) -> dict:
         return {
