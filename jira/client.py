@@ -6304,7 +6304,7 @@ class JIRA:
             Dict[str, Dict[str, Any]]: dictionary of sprints with the sprint name as key
         """
         sprints: dict[str, dict[str, Any]] = {}
-        for s in self.sprints(id, extended=extended, state=state):
+        for s in self.sprints(id, extended=extended, maxResults=False, state=state):
             if s.raw is None:
                 raise JIRAError(f"A sprint on board id {id} has no data")
             if s.name not in sprints:
