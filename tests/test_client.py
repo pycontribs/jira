@@ -163,6 +163,37 @@ def test_headers_unclobbered_update_with_no_provided_headers(no_fields):
     assert session_headers[invariant_header_name] == invariant_header_value
 
 
+def test_issue_update_leaves_caller_dicts_unchanged(offline_jira, requests_mock):
+    url = "https://jira.atlassian.com/rest/api/2/issue/1"
+    raw = {"id": "1", "key": "KEY-1", "self": url}
+    requests_mock.put(url, status_code=204)
+    requests_mock.get(url, json=raw)
+    issue = Issue(offline_jira._options, offline_jira._session, raw=raw)
+    fields = {"summary": "s"}
+    update = {"labels": [{"add": "a"}]}
+
+    for _ in range(2):
+        issue.update(
+            fields=fields,
+            update=update,
+            comment="done",
+            labels=[{"add": "b"}],
+            priority={"name": "High"},
+        )
+
+    body = {
+        "fields": {"summary": "s", "priority": {"name": "High"}},
+        "update": {
+            "labels": [{"add": "a"}, {"add": "b"}],
+            "comment": [{"add": {"body": "done"}}],
+        },
+    }
+    puts = [r.json() for r in requests_mock.request_history if r.method == "PUT"]
+    assert puts == [body, body]
+    assert fields == {"summary": "s"}
+    assert update == {"labels": [{"add": "a"}]}
+
+
 @pytest.mark.parametrize(
     "mock_client_method", ["mock_cloud_only_method", "mock_experimental_method"]
 )

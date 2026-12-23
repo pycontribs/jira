@@ -6,6 +6,7 @@ resources into usable objects.
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import re
@@ -852,12 +853,12 @@ class Issue(Resource):
         """
         data = {}
         if fields is not None:
-            fields_dict = fields
+            fields_dict = copy.deepcopy(fields)
         else:
             fields_dict = {}
         data["fields"] = fields_dict
         if update is not None:
-            update_dict = update
+            update_dict = copy.deepcopy(update)
         else:
             update_dict = {}
         data["update"] = update_dict
