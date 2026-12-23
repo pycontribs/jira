@@ -1118,3 +1118,20 @@ def test_decorated_methods_keep_name_and_docstring(name):
     assert method.__name__ == name
     assert method.__doc__
     assert method.__doc__ == inspect.unwrap(method).__doc__
+
+
+def test_sprints_by_name_reads_all_pages(offline_jira):
+    def page(start: int, stop: int) -> dict:
+        return {
+            "startAt": start,
+            "maxResults": 50,
+            "isLast": stop == 120,
+            "values": [{"id": i, "name": f"Sprint {i}"} for i in range(start, stop)],
+        }
+
+    server = _ScriptedServer(page(0, 50), page(50, 100), page(100, 120))
+    with mock.patch.object(offline_jira, "_get_json", side_effect=server):
+        sprints = offline_jira.sprints_by_name(1)
+
+    assert list(sprints) == [f"Sprint {i}" for i in range(120)]
+    assert [c.get("startAt") for c in server.calls] == [None, 50, 100]
