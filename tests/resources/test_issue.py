@@ -820,6 +820,38 @@ class TestIssueOffline:
         put = next(r for r in requests_mock.request_history if r.method == "PUT")
         assert put.json() == {"update": {"labels": [{"remove": "old-label"}]}}
 
+    def test_issue_update_does_not_touch_the_callers_dicts(self, requests_mock):
+        """update() marshals its keyword arguments into copies, see #2507."""
+        client = jira.client.JIRA(
+            server="https://jira.example.com", get_server_info=False, validate=False
+        )
+        url = "https://jira.example.com/rest/api/2/issue/10001"
+        raw = {"id": "10001", "key": "ABC-1", "self": url, "fields": {}}
+        requests_mock.put(url, status_code=204)
+        requests_mock.get(url, json=raw)
+        issue = Issue(client._options, client._session, raw=raw)
+
+        fields = {"summary": "a summary"}
+        update = {"labels": [{"add": "kept"}]}
+
+        issue.update(
+            fields=fields, update=update, comment="first", labels=[{"add": "new"}]
+        )
+        issue.update(fields=fields, update=update, comment="second")
+
+        assert fields == {"summary": "a summary"}
+        assert update == {"labels": [{"add": "kept"}]}
+
+        puts = [r.json() for r in requests_mock.request_history if r.method == "PUT"]
+        assert puts[0]["update"] == {
+            "comment": [{"add": {"body": "first"}}],
+            "labels": [{"add": "kept"}, {"add": "new"}],
+        }
+        assert puts[1]["update"] == {
+            "comment": [{"add": {"body": "second"}}],
+            "labels": [{"add": "kept"}],
+        }
+
     @pytest.mark.parametrize(
         "method, path", [("archive", "archive"), ("unarchive", "unarchive")]
     )
