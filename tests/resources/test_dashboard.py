@@ -5,6 +5,7 @@ from unittest import mock
 
 import pytest
 
+import jira.client
 from jira.exceptions import JIRAError
 from jira.resources import (
     Dashboard,
@@ -396,6 +397,19 @@ class DashboardTests(JiraTestCase):
 
 @pytest.mark.unit
 class TestDashboardOffline:
+    def test_add_gadget_to_dashboard_sends_module_key(self, requests_mock):
+        """The API property is moduleKey, see #2505."""
+        client = jira.client.JIRA(
+            server="https://jira.example.com", get_server_info=False, validate=False
+        )
+        client.deploymentType = "Cloud"
+        url = "https://jira.example.com/rest/api/2/dashboard/1/gadget"
+        requests_mock.post(url, json={"id": "2"})
+
+        client.add_gadget_to_dashboard("1", module_key="com.example:gadget")
+
+        assert requests_mock.last_request.json() == {"moduleKey": "com.example:gadget"}
+
     def test_update_of_unloaded_dashboard_item_property_raises(self):
         session = mock.Mock()
         prop = DashboardItemProperty({"server": "https://jira.example.net"}, session)
