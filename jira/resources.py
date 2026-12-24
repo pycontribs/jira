@@ -851,15 +851,11 @@ class Issue(Resource):
             fieldargs (dict): keyword arguments will generally be merged into fields, except lists, which will be merged into updates
         """
         data = {}
-        if fields is not None:
-            fields_dict = fields
-        else:
-            fields_dict = {}
+        # Copies, so the keyword arguments below do not end up in the caller's
+        # dicts: a reused ``update`` dict would otherwise grow with every call.
+        fields_dict = dict(fields) if fields is not None else {}
         data["fields"] = fields_dict
-        if update is not None:
-            update_dict = update
-        else:
-            update_dict = {}
+        update_dict = dict(update) if update is not None else {}
         data["update"] = update_dict
         for field in sorted(fieldargs.keys()):
             value = fieldargs[field]
@@ -868,15 +864,14 @@ class Issue(Resource):
                 if field == "assignee" or field == "reporter":
                     fields_dict[field] = {"name": value}
                 elif field == "comment":
-                    if "comment" not in update_dict:
-                        update_dict["comment"] = []
-                    update_dict["comment"].append({"add": {"body": value}})
+                    update_dict["comment"] = [
+                        *update_dict.get("comment", []),
+                        {"add": {"body": value}},
+                    ]
                 else:
                     fields_dict[field] = value
             elif isinstance(value, list):
-                if field not in update_dict:
-                    update_dict[field] = []
-                update_dict[field].extend(value)
+                update_dict[field] = [*update_dict.get(field, []), *value]
             else:
                 fields_dict[field] = value
 
