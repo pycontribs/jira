@@ -455,6 +455,19 @@ Get all images from a comment::
             with open(attachment.filename, 'wb') as f:
                 f.write(attachment.get())
 
+                Get comments in rendered HTML format
+------------------------------------
+
+To retrieve Jira comments in rendered HTML format,
+use the ``renderedBody`` expansion.
+
+.. code-block:: python
+
+    issue = jira.issue('JRA-1330')
+
+    for comment in jira.comments(issue.id, expand='renderedBody'):
+        print(comment.renderedBody)
+
 Transitions
 -----------
 
