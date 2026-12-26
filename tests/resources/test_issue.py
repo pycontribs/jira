@@ -737,6 +737,44 @@ def test_createmeta_fieldtypes_pagination(cl_normal, slug):
 @pytest.mark.unit
 class TestIssueOffline:
     @pytest.mark.parametrize(
+        "issue, expected_issues",
+        [("KEY-1", ["KEY-1"]), (["KEY-2", "KEY-1"], ["KEY-2", "KEY-1"])],
+    )
+    @pytest.mark.parametrize(
+        "position, rank_key",
+        [("next_issue", "rankBeforeIssue"), ("prev_issue", "rankAfterIssue")],
+    )
+    def test_rank(
+        self, client, requests_mock, issue, expected_issues, position, rank_key
+    ):
+        requests_mock.get(
+            f"{_BASE}/field",
+            json=[
+                {
+                    "name": "Rank",
+                    "schema": {
+                        # cspell:ignore lexo
+                        "custom": "com.pyxis.greenhopper.jira:gh-lexo-rank",
+                        "customId": 10001,
+                    },
+                }
+            ],
+        )
+        rank = requests_mock.put(
+            "https://jira.example.com/rest/agile/1.0/issue/rank", status_code=204
+        )
+
+        response = client.rank(issue=issue, **{position: "KEY-3"})
+
+        assert response.status_code == 204
+        assert rank.call_count == 1
+        assert rank.last_request.json() == {
+            "issues": expected_issues,
+            rank_key: "KEY-3",
+            "rankCustomFieldId": 10001,
+        }
+
+    @pytest.mark.parametrize(
         "fields",
         ["summary, Story Points", "summary,Story Points,", ["summary", "Story Points"]],
         ids=["spaces", "trailing-comma", "list"],
