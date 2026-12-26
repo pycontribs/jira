@@ -6598,24 +6598,23 @@ class JIRA:
 
     def rank(
         self,
-        issue: str,
+        issue: str | list[str],
         next_issue: str | None = None,
         prev_issue: str | None = None,
     ) -> Response:
-        """Rank an issue before/after another using the default Ranking field, the one named 'Rank'.
+        """Rank one or more issues before or after another issue using the Rank field.
 
-        Pass only ONE of `next_issue` or `prev_issue`.
+        Pass exactly one of `next_issue` or `prev_issue`. Jira accepts up to 50
+        issues per request.
 
         Args:
-            issue (str): issue key of the issue to be ranked before/after the second one.
-            next_issue (str): issue key that the first issue is to be ranked before.
-            prev_issue (str): issue key that the first issue is to be ranked after.
+            issue (str | list[str]): issue key or list of issue keys to rank.
+            next_issue (str): place the issues immediately before this issue key.
+            prev_issue (str): place the issues immediately after this issue key.
 
         Returns:
             Response
         """
-        # TODO: Jira Agile API supports moving more than one issue.
-
         if next_issue is None and prev_issue is None:
             raise ValueError("One of 'next_issue' or 'prev_issue' must be specified")
         elif next_issue is not None and prev_issue is not None:
@@ -6648,7 +6647,7 @@ class JIRA:
 
         url = self._get_url("issue/rank", base=self.AGILE_BASE_URL)
         payload = {
-            "issues": [issue],
+            "issues": issue if isinstance(issue, list) else [issue],
             f"rank{before_or_after}Issue": other_issue,
             "rankCustomFieldId": self._rank,
         }
