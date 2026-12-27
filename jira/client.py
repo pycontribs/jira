@@ -294,7 +294,7 @@ def _field_worker(
     fields: dict[str, Any] | None = None, **fieldargs: Any
 ) -> dict[str, dict[str, Any]] | dict[str, dict[str, str]]:
     if fields is not None:
-        return {"fields": fields}
+        return {"fields": fields.copy()}
     return {"fields": fieldargs}
 
 
@@ -2318,9 +2318,7 @@ class JIRA:
         Returns:
             Issue
         """
-        data: dict[str, Any] = _field_worker(
-            fields.copy() if fields is not None else None, **fieldargs
-        )
+        data: dict[str, Any] = _field_worker(fields, **fieldargs)
 
         p = data["fields"]["project"]
 
@@ -2357,7 +2355,7 @@ class JIRA:
     ) -> list[dict[str, Any]]:
         """Bulk create new issues and return an issue Resource for each successfully created issue.
 
-        See `create_issue` documentation for field information.
+        See `create_issue` documentation for field information. The supplied field dictionaries are not modified.
 
         Args:
             field_list (List[Dict[str, Any]]): a list of dicts each containing field names and the values to use. Each dict is an individual issue to create and is subject to its minimum requirements.
