@@ -1012,6 +1012,85 @@ def test_int_ids_build_url(
     assert requests_mock.last_request.url == url
 
 
+def test_create_issue_does_not_mutate_input_fields(offline_jira, requests_mock):
+    api = f"{offline_jira.server_url}/rest/api/2"
+    requests_mock.get(f"{api}/project/ABC", json={"id": "10000", "key": "ABC"})
+    requests_mock.post(
+        f"{api}/issue", json={"id": "10001", "key": "ABC-1"}, status_code=201
+    )
+    fields = {"project": "ABC", "issuetype": 12, "summary": "Test issue"}
+
+    issue = offline_jira.create_issue(fields=fields, prefetch=False)
+
+    assert issue.key == "ABC-1"
+    assert requests_mock.last_request.json() == {
+        "fields": {
+            "project": {"id": "10000"},
+            "issuetype": {"id": 12},
+            "summary": "Test issue",
+        }
+    }
+    assert fields == {"project": "ABC", "issuetype": 12, "summary": "Test issue"}
+
+
+def test_create_issues_does_not_mutate_input_fields(offline_jira, requests_mock):
+    api = f"{offline_jira.server_url}/rest/api/2"
+    requests_mock.get(f"{api}/project/ABC", json={"id": "10000", "key": "ABC"})
+    requests_mock.get(
+        f"{api}/project/10000",
+        json={"id": "10000", "key": "ABC", "issueTypes": [{"id": "12", "name": "Bug"}]},
+    )
+    requests_mock.post(
+        f"{api}/issue/bulk",
+        json={
+            "issues": [{"id": "10001", "key": "ABC-1"}],
+            "errors": [
+                {
+                    "failedElementNumber": 1,
+                    "elementErrors": {"errors": {"summary": "required"}},
+                }
+            ],
+        },
+        status_code=201,
+    )
+    fields = [
+        {"project": "ABC", "issuetype": "Bug", "summary": "First issue"},
+        {"project": "ABC", "issuetype": 12, "summary": ""},
+    ]
+    original_fields = copy.deepcopy(fields)
+
+    # First attempt may partially fail. Retrying must not mutate the inputs.
+    for _ in range(2):
+        results = offline_jira.create_issues(fields, prefetch=False)
+
+        assert requests_mock.last_request.json() == {
+            "issueUpdates": [
+                {
+                    "fields": {
+                        "project": {"id": "10000"},
+                        "issuetype": {"id": "12"},
+                        "summary": "First issue",
+                    }
+                },
+                {
+                    "fields": {
+                        "project": {"id": "10000"},
+                        "issuetype": {"id": 12},
+                        "summary": "",
+                    }
+                },
+            ]
+        }
+        assert results[0]["status"] == "Success"
+        assert results[0]["issue"].key == "ABC-1"
+        assert results[1]["status"] == "Error"
+        assert results[1]["error"] == {"summary": "required"}
+        assert results[1]["issue"] is None
+        assert results[0]["input_fields"] is fields[0]
+        assert results[1]["input_fields"] is fields[1]
+        assert fields == original_fields
+
+
 def test_client_retry_config():
     client = jira.client.JIRA(
         server="https://jira.example.com",

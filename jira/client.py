@@ -294,7 +294,7 @@ def _field_worker(
     fields: dict[str, Any] | None = None, **fieldargs: Any
 ) -> dict[str, dict[str, Any]] | dict[str, dict[str, str]]:
     if fields is not None:
-        return {"fields": fields}
+        return {"fields": fields.copy()}
     return {"fields": fieldargs}
 
 
@@ -2302,6 +2302,7 @@ class JIRA:
 
         Each keyword argument (other than the predefined ones) is treated as a field name and the argument's value is treated as the
         intended value for that field -- if the fields argument is used, all other keyword arguments will be ignored.
+        The supplied fields dictionary is not modified.
 
         By default, the client will immediately reload the issue Resource created by this method in order to return a complete Issue object to the caller;
         this behavior can be controlled through the 'prefetch' argument.
@@ -2354,7 +2355,7 @@ class JIRA:
     ) -> list[dict[str, Any]]:
         """Bulk create new issues and return an issue Resource for each successfully created issue.
 
-        See `create_issue` documentation for field information.
+        See `create_issue` documentation for field information. The supplied field dictionaries are not modified.
 
         Args:
             field_list (List[Dict[str, Any]]): a list of dicts each containing field names and the values to use. Each dict is an individual issue to create and is subject to its minimum requirements.
