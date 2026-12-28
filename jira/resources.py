@@ -12,6 +12,7 @@ import re
 import time
 import warnings
 from collections.abc import Iterator
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import ParseResult, urlparse, urlunparse
 
@@ -852,12 +853,12 @@ class Issue(Resource):
         """
         data = {}
         if fields is not None:
-            fields_dict = fields
+            fields_dict = deepcopy(fields)
         else:
             fields_dict = {}
         data["fields"] = fields_dict
         if update is not None:
-            update_dict = update
+            update_dict = deepcopy(update)
         else:
             update_dict = {}
         data["update"] = update_dict
