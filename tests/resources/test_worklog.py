@@ -81,6 +81,54 @@ class WorklogTests(JiraTestCase):
 
 @pytest.mark.unit
 class TestWorklogOffline:
+    @pytest.mark.parametrize(
+        ("second_total", "second_ids"),
+        [(3, ["102"]), (5, ["102", "103"])],
+    )
+    def test_worklogs_fetches_remaining_pages(
+        self, requests_mock, second_total, second_ids
+    ):
+        client = jira.client.JIRA(
+            server="https://jira.example.com", get_server_info=False, validate=False
+        )
+        url = "https://jira.example.com/rest/api/2/issue/ABC-1/worklog"
+        requests_mock.get(
+            url,
+            [
+                {
+                    "json": {
+                        "startAt": start,
+                        "maxResults": 2,
+                        "total": total,
+                        "worklogs": [{"id": i} for i in ids],
+                    }
+                }
+                for start, total, ids in [
+                    (0, 3, ["100", "101"]),
+                    (2, second_total, second_ids),
+                ]
+            ],
+        )
+
+        logs = client.worklogs("ABC-1", expand="properties")
+
+        assert [log.id for log in logs] == ["100", "101", "102"]
+        assert [r.qs for r in requests_mock.request_history] == [
+            {"expand": ["properties"]},
+            {"expand": ["properties"], "startat": ["2"]},
+        ]
+
+    def test_worklogs_stops_if_server_repeats_first_page(self, requests_mock):
+        client = jira.client.JIRA(
+            server="https://jira.example.com", get_server_info=False, validate=False
+        )
+        url = "https://jira.example.com/rest/api/2/issue/ABC-1/worklog"
+        first = {"startAt": 0, "maxResults": 1, "total": 2, "worklogs": [{"id": "100"}]}
+        requests_mock.get(url, json=first)
+
+        assert [log.id for log in client.worklogs("ABC-1")] == ["100"]
+        assert requests_mock.call_count == 2
+
     def test_worklogs_and_worklog_send_expand(self, requests_mock):
         client = jira.client.JIRA(
             server="https://jira.example.com", get_server_info=False, validate=False

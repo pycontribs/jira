@@ -3350,14 +3350,28 @@ class JIRA:
         Returns:
             List[Worklog]
         """
-        params = {}
+        params: dict[str, Any] = {}
         if expand:
             params["expand"] = expand
-        r_json = self._get_json("issue/" + str(issue) + "/worklog", params=params)
-        worklogs = [
-            Worklog(self._options, self._session, raw_worklog_json)
-            for raw_worklog_json in r_json["worklogs"]
-        ]
+        path = "issue/" + str(issue) + "/worklog"
+        worklogs: list[Worklog] = []
+        first_total = None
+        while first_total is None or len(worklogs) < first_total:
+            page = self._get_json(path, params=params)
+            # Some servers return a single page and ignore startAt.
+            paging = _OffsetPaging.of(page)
+            if paging.start_at != len(worklogs) or not page["worklogs"]:
+                break
+            if first_total is None:
+                first_total = paging.total
+            if first_total is not None:
+                remaining = max(0, first_total - len(worklogs))
+                if len(page["worklogs"]) > remaining:
+                    page["worklogs"] = page["worklogs"][:remaining]
+            worklogs.extend(self._get_items_from_page(Worklog, "worklogs", page))
+            if paging.is_last or paging.total is None or len(worklogs) >= paging.total:
+                break
+            params["startAt"] = len(worklogs)
         return worklogs
 
     @translate_resource_args
