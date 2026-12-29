@@ -713,6 +713,7 @@ class JIRA:
         auth: tuple[str, str] | None = None,
         default_batch_sizes: dict[type[Resource], int | None] | None = None,
         max_retry_delay: int = 60,
+        server_version: tuple[int, ...] | None = None,
     ) -> None:
         """Construct a Jira client instance.
 
@@ -788,6 +789,10 @@ class JIRA:
               ``{Issue: 500, Resource: None}`` will make :py:meth:`search_issues` query Issues in batches of 500, while
               every other item type's batch-size will be controlled by the backend. (Default: None)
             max_retry_delay (int): Sets the maximum delay in seconds allowed between retries. (Default: ``60``)
+            server_version (Optional[Tuple[int, ...]]): The server version to assume when ``get_server_info`` is False,
+              given in full, e.g. ``(9, 12, 0)``. Ignored when ``get_server_info`` is True, as the version reported by the
+              server is used. It does not set the deployment type. If neither is used the version is ``(0, 0, 0)``.
+              (Default: ``None``)
         """
         # force a copy of the tuple to be used in __del__() because
         # sys.version_info could have already been deleted in __del__()
@@ -902,7 +907,7 @@ class JIRA:
                 raise e
             self.deploymentType = si.get("deploymentType")
         else:
-            self._version = (0, 0, 0)
+            self._version = server_version or (0, 0, 0)
 
         if self._options["check_update"] and not JIRA.checked_version:
             self._check_update_()
