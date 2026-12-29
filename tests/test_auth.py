@@ -107,6 +107,37 @@ class TestAuthOffline:
         # THEN: the failed request is followed by one login attempt, no recursion
         assert [r.method for r in requests_mock.request_history] == ["GET", "POST"]
 
+    @pytest.mark.parametrize(
+        "auth_kwargs",
+        [{"basic_auth": ("user@example.com", "api-token")}, {"token_auth": "pat"}],
+        ids=["basic_auth", "token_auth"],
+    )
+    def test_validate_accepts_credentials_without_session(
+        self, requests_mock, auth_kwargs
+    ):
+        # GIVEN: Jira Cloud, where the session resource only accepts cookies
+        requests_mock.get(SESSION_API, status_code=401)
+        requests_mock.get(MYSELF, json={"displayName": "user"})
+
+        # WHEN/THEN: valid credentials pass the validation
+        jira.client.JIRA(
+            server=SERVER, validate=True, get_server_info=False, **auth_kwargs
+        )
+
+    def test_validate_raises_on_wrong_credentials(self, requests_mock):
+        requests_mock.get(SESSION_API, status_code=401)
+        requests_mock.get(MYSELF, status_code=401)
+
+        with pytest.raises(JIRAError) as exc_info:
+            jira.client.JIRA(
+                server=SERVER,
+                basic_auth=("user@example.com", "wrong"),
+                validate=True,
+                get_server_info=False,
+            )
+
+        assert exc_info.value.status_code == 401
+
     def test_cookie_auth_retries_401_with_fresh_session_cookie(self, requests_mock):
         session = _cookie_session()
         session.cookies.set("JSESSIONID", "stale")

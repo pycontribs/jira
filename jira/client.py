@@ -884,8 +884,16 @@ class JIRA:
         if validate:
             # This will raise an Exception if you are not allowed to login.
             # It's better to fail faster than later.
-            user = self.session()
-            if user.raw is None:
+            try:
+                user = self.session().raw
+            except JIRAError as e:
+                if e.status_code != 401 or isinstance(
+                    self._session.auth, JiraCookieAuth
+                ):
+                    raise
+                # Jira Cloud rejects valid credentials on the session resource
+                user = self.myself()
+            if user is None:
                 auth_method = (
                     oauth or basic_auth or jwt or kerberos or auth or "anonymous"
                 )
