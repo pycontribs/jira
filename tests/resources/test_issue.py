@@ -736,6 +736,42 @@ def test_createmeta_fieldtypes_pagination(cl_normal, slug):
 
 @pytest.mark.unit
 class TestIssueOffline:
+    def test_create_issues_preserves_input_fields(self, offline_jira, requests_mock):
+        base = offline_jira._get_url
+        requests_mock.get(base("project/KEY"), json={"id": "10"})
+        requests_mock.get(
+            base("project/10"),
+            json={"id": "10", "issueTypes": [{"id": "20", "name": "Task"}]},
+        )
+        requests_mock.post(
+            base("issue/bulk"),
+            json={
+                "issues": [{"key": "KEY-1", "id": "1"}],
+                "errors": [
+                    {
+                        "failedElementNumber": 1,
+                        "elementErrors": {"errors": {"summary": "Required"}},
+                    }
+                ],
+            },
+        )
+        fields = [
+            {"project": "KEY", "issuetype": "Task", "summary": "First"},
+            {"project": 10, "issuetype": 20},
+        ]
+        original = [row.copy() for row in fields]
+
+        results = offline_jira.create_issues(fields, prefetch=False)
+
+        assert [
+            row["fields"] for row in requests_mock.last_request.json()["issueUpdates"]
+        ] == [
+            {"project": {"id": "10"}, "issuetype": {"id": "20"}, "summary": "First"},
+            {"project": {"id": "10"}, "issuetype": {"id": 20}},
+        ]
+        assert fields == original
+        assert [result["input_fields"] for result in results] == original
+
     @pytest.mark.parametrize(
         "fields",
         ["summary, Story Points", "summary,Story Points,", ["summary", "Story Points"]],

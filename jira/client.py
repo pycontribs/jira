@@ -2365,7 +2365,8 @@ class JIRA:
         """
         data: dict[str, list] = {"issueUpdates": []}
         for field_dict in field_list:
-            issue_data: dict[str, Any] = _field_worker(field_dict)
+            # Keep the original fields for each result, including failed items.
+            issue_data: dict[str, Any] = _field_worker(field_dict.copy())
             p = issue_data["fields"]["project"]
 
             project_id = None
