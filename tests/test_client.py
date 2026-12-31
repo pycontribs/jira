@@ -1120,15 +1120,45 @@ def test_decorated_methods_keep_name_and_docstring(name):
     assert method.__doc__ == inspect.unwrap(method).__doc__
 
 
-def test_delete_user_cloud_uses_account_id(offline_jira):
+def _delete_cloud_user(client, username, found):
+    """Call delete_user on Cloud with a mocked user search; returns the session mock."""
+    client.deploymentType = "Cloud"
+    client._session = mock.Mock()
+    client._session.delete.return_value = mock.Mock(status_code=204)
+    with mock.patch.object(client, "search_users", return_value=found):
+        assert client.delete_user(username) is True
+    return client._session
+
+
+@pytest.mark.parametrize("username", ["5b10ac8d82e05b22cc7d4ef5", "User@example.com"])
+def test_delete_user_cloud_uses_account_id(offline_jira, username):
     """Regression test for pycontribs/jira#1241: on Cloud, DELETE must send accountId."""
-    offline_jira.deploymentType = "Cloud"
-    session = mock.Mock()
-    session.delete.return_value = mock.Mock(status_code=204)
-    offline_jira._session = session
-    user = mock.Mock(accountId="5b10ac8d82e05b22cc7d4ef5", emailAddress="some_user")
-    with mock.patch.object(offline_jira, "search_users", return_value=[user]):
-        assert offline_jira.delete_user("some_user") is True
+    user = mock.Mock(
+        accountId="5b10ac8d82e05b22cc7d4ef5", emailAddress="user@example.com"
+    )
+    session = _delete_cloud_user(offline_jira, username, [user])
 
     url = session.delete.call_args[0][0]
     assert url.endswith("user/?accountId=5b10ac8d82e05b22cc7d4ef5")
+
+
+@pytest.mark.parametrize(
+    ("username", "emails"),
+    [
+        pytest.param("john", ["johnny@example.com"], id="other-user"),
+        pytest.param("john@example.co", [None], id="hidden-email"),
+        pytest.param("john@example.com", ["john@example.com"] * 2, id="two-matches"),
+    ],
+)
+def test_delete_user_cloud_refuses_without_one_exact_match(
+    offline_jira, username, emails
+):
+    """Deleting must not fall back to the first search result."""
+    found = [
+        mock.Mock(accountId=f"5b10ac8d82e05b22cc7d4ef{i}", emailAddress=email)
+        for i, email in enumerate(emails)
+    ]
+    with pytest.raises(JIRAError, match="account id"):
+        _delete_cloud_user(offline_jira, username, found)
+
+    offline_jira._session.delete.assert_not_called()
