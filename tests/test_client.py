@@ -600,9 +600,10 @@ def test_fetch_pages_without_total(offline_jira, max_results, expected_calls):
     [
         (_offset_page(0, 0, total=0), 0),
         (_offset_page(0, 0), 0),
+        (_offset_page(0, 0, page_size=0), 0),
         ({"issues": []}, 0),
     ],
-    ids=["with total", "without total", "without paging keys"],
+    ids=["with total", "without total", "zero page size", "without paging keys"],
 )
 def test_fetch_pages_empty_first_page(
     offline_jira, max_results, first_page, expected_total
@@ -689,6 +690,20 @@ def test_fetch_pages_fetch_all_without_max_results_in_response(offline_jira):
     ]
     assert [i.key for i in issues] == _keys(0, 3)
     assert (issues.maxResults, issues.total) == (1, 3)
+
+
+def test_fetch_pages_uses_observed_page_size_when_omitted(offline_jira):
+    first = _offset_page(1, 2, total=6)
+    del first["maxResults"]
+    server = _ScriptedServer(first, _offset_page(3, 2), _offset_page(5, 1))
+    with mock.patch.object(offline_jira, "_get_json", side_effect=server):
+        issues = offline_jira._fetch_pages(Issue, "issues", "search", 1, False, {})
+
+    assert server.calls[1:] == [
+        {"startAt": 3, "maxResults": 2},
+        {"startAt": 5, "maxResults": 2},
+    ]
+    assert [i.key for i in issues] == _keys(1, 6)
 
 
 def test_fetch_pages_warns_when_server_caps_batch_size(offline_jira, caplog):
@@ -853,6 +868,22 @@ def test_fetch_pages_async_without_total_pages_synchronously_until_is_last(
     assert _FakeFuturesSession.instances == []
     assert [i.key for i in issues] == _keys(0, 250)
     assert issues.isLast is True
+
+
+def test_fetch_pages_async_uses_observed_page_size_when_omitted(async_jira):
+    client, future_bodies = async_jira
+    first = _offset_page(1, 2, total=6)
+    del first["maxResults"]
+    future_bodies.extend([_offset_page(3, 2), _offset_page(5, 1)])
+    with mock.patch.object(client, "_get_json", return_value=first):
+        issues = client._fetch_pages(Issue, "issues", "search", 1, False, {})
+
+    (session,) = _FakeFuturesSession.instances
+    assert [kwargs["params"] for _, _, kwargs in session.requests] == [
+        {"startAt": 3, "maxResults": 2},
+        {"startAt": 5, "maxResults": 2},
+    ]
+    assert [i.key for i in issues] == _keys(1, 6)
 
 
 def test_fetch_pages_async_with_max_results_pages_synchronously(async_jira):
