@@ -1100,7 +1100,8 @@ class JIRA:
                 items, first.start_at, first.max_results, first.total, is_last
             )
 
-        page_size = first.max_results or len(items)
+        # ResultList reports 1 when maxResults is omitted. Advance by the actual page.
+        page_size = first.server_page_size or len(items)
         if batch_size is not None and page_size < batch_size:
             self.log.warning(
                 "'batch_size' set to %s, but only received %s items in batch. Falling back to %s.",
@@ -1109,7 +1110,7 @@ class JIRA:
                 page_size,
             )
         is_last = first.is_last
-        if not is_last:
+        if not is_last and page_size:
             futures_session_cls = self._futures_session_class()
             if futures_session_cls is None or first.total is None:
                 is_last = self._fetch_remaining_pages(
