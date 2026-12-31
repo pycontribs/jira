@@ -2714,7 +2714,9 @@ class JIRA:
             isinstance(email, str) and email.lower() == user.lower()
         )
 
-    def _get_user_id(self, user: str | User | None) -> str | None:
+    def _get_user_id(
+        self, user: str | User | None, *, exact: bool = False
+    ) -> str | None:
         """Internal method for translating a user search (str) to an id.
 
         Return None and -1 unchanged. A :class:`~jira.resources.User` gives its identifier
@@ -2729,6 +2731,8 @@ class JIRA:
         Args:
             user (str | User | None): The search term used for finding a user, a Cloud account id, or a User.
               None, '-1' and -1 are equivalent to 'Unassigned'.
+            exact (bool): True to raise unless exactly one result has ``user`` as its identifier
+              or email address, for calls that cannot be undone. (Default: ``False``)
 
         Raises:
             JIRAError: If any error occurs.
@@ -2755,6 +2759,11 @@ class JIRA:
                 raise JIRAError(f"No matching user found for: '{user}'")
 
             matches = [u for u in users if self._is_same_user(u, user)]
+            if exact and len(matches) != 1:
+                raise JIRAError(
+                    f"{len(matches)} users exactly match {user!r}. "
+                    "Pass an account id on Jira Cloud."
+                )
             if not matches and self._is_cloud and len(users) == 1 and "@" in user:
                 # Cloud's user search matches the query against emailAddress, but
                 # usually hides that field in the response, so a single account
@@ -5405,12 +5414,20 @@ class JIRA:
         """Deletes a Jira User.
 
         Args:
-            username (str): Username to delete
+            username (str): Username to delete. On Jira Cloud, an account id, or an email address
+              that is visible to the caller and belongs to one user.
+
+        Raises:
+            JIRAError: On Jira Cloud, if no single user exactly matches ``username``.
 
         Returns:
             bool: Success of user deletion
         """
-        url = self._get_latest_url(f"user/?username={username}")
+        if self._is_cloud:
+            account_id = self._get_user_id(username, exact=True)
+            url = self._get_latest_url(f"user/?accountId={account_id}")
+        else:
+            url = self._get_latest_url(f"user/?username={username}")
 
         r = self._session.delete(url)
         if 200 <= r.status_code <= 299:
