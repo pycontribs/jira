@@ -1118,3 +1118,17 @@ def test_decorated_methods_keep_name_and_docstring(name):
     assert method.__name__ == name
     assert method.__doc__
     assert method.__doc__ == inspect.unwrap(method).__doc__
+
+
+def test_delete_user_cloud_uses_account_id(offline_jira):
+    """Regression test for pycontribs/jira#1241: on Cloud, DELETE must send accountId."""
+    offline_jira.deploymentType = "Cloud"
+    session = mock.Mock()
+    session.delete.return_value = mock.Mock(status_code=204)
+    offline_jira._session = session
+    user = mock.Mock(accountId="5b10ac8d82e05b22cc7d4ef5", emailAddress="some_user")
+    with mock.patch.object(offline_jira, "search_users", return_value=[user]):
+        assert offline_jira.delete_user("some_user") is True
+
+    url = session.delete.call_args[0][0]
+    assert url.endswith("user/?accountId=5b10ac8d82e05b22cc7d4ef5")

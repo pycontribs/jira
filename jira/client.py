@@ -5410,7 +5410,11 @@ class JIRA:
         Returns:
             bool: Success of user deletion
         """
-        url = self._get_latest_url(f"user/?username={username}")
+        if self._is_cloud:
+            account_id = self._get_user_id(username)
+            url = self._get_latest_url(f"user/?accountId={account_id}")
+        else:
+            url = self._get_latest_url(f"user/?username={username}")
 
         r = self._session.delete(url)
         if 200 <= r.status_code <= 299:
